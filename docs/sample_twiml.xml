@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Connect>
+    <ConversationRelay url="ws://127.0.0.1:8123/ws" welcomeGreeting="Thanks for calling Harbor Plumbing &amp; Heating after hours. I can take down your details and book a technician for you right now. What's going on — a leak, a clogged drain, water heater, toilet, or something else?" language="en-US" ttsProvider="ElevenLabs" voice="UgBBYS2sOqTuMpoF3BR0" transcriptionProvider="Deepgram" speechModel="nova-3-general" hints="leak, leaking, drain, clogged, water heater, no hot water, toilet, faucet, furnace, appointment, tomorrow, morning, afternoon" interruptible="any" dtmfDetection="true" />
+  </Connect>
+</Response>

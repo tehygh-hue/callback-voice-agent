@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+data/
+demo_data/
+.venv/
+.env
+docs/PROMO_CODE_STATUS.md
