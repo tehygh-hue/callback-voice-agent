@@ -103,6 +103,20 @@ def _twiml(ws_url: str, welcome: str) -> str:
 # Twilio request signature (HTTP webhook only; optional)
 # ---------------------------------------------------------------------------
 
+def _public_url(request: web.Request) -> str:
+    """Externally visible URL, honoring the reverse proxy's forwarded headers.
+
+    Twilio signs the URL it was configured to call (https://<host>/voice), so behind a
+    TLS-terminating proxy the signature must be checked against that URL, not the
+    internal http one aiohttp sees.
+    """
+    proto = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip() or request.scheme
+    host = request.headers.get("X-Forwarded-Host", request.host).split(",")[0].strip() or request.host
+    path = request.rel_url.raw_path
+    query = request.rel_url.raw_query_string
+    return f"{proto}://{host}{path}" + (f"?{query}" if query else "")
+
+
 def _valid_twilio_signature(request: web.Request, url: str, params: dict[str, str]) -> bool:
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
     if not token:
@@ -126,7 +140,7 @@ async def voice(request: web.Request) -> web.Response:
     params = dict(await request.post()) if request.can_read_body else {}
     params = {k: v for k, v in params.items() if isinstance(v, str)}
     if _env_bool("VALIDATE_TWILIO_SIGNATURE", False):
-        url = str(request.url)
+        url = _public_url(request)
         if not _valid_twilio_signature(request, url, params):
             log.warning("Rejected /voice: bad X-Twilio-Signature")
             return web.Response(status=403, text="invalid signature")

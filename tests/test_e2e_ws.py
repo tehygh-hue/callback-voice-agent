@@ -6,7 +6,11 @@ the dashboard JSON API.
 """
 
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
+import os
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -48,6 +52,29 @@ class E2ETests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(relay.attrib["url"].endswith("/ws"))
         self.assertTrue(relay.attrib["welcomeGreeting"].startswith("Thanks for calling Harbor Plumbing"))
         self.assertEqual(relay.attrib["language"], "en-US")
+
+    async def test_voice_signature_uses_forwarded_https_url(self):
+        token = "test-auth-token"
+        os.environ["VALIDATE_TWILIO_SIGNATURE"] = "true"
+        os.environ["TWILIO_AUTH_TOKEN"] = token
+        try:
+            url = "https://example.onrender.com/voice"
+            params = {"From": "+12065550142", "To": "+12065550199", "CallSid": "CA123"}
+            payload = url + "".join(f"{k}{params[k]}" for k in sorted(params))
+            sig = base64.b64encode(hmac.new(token.encode(), payload.encode(), hashlib.sha1).digest()).decode()
+
+            # Behind Render's TLS proxy the app sees http, but Twilio signed the https URL.
+            r = await self.client.post("/voice", data=params, headers={
+                "X-Forwarded-Proto": "https", "X-Forwarded-Host": "example.onrender.com",
+                "X-Twilio-Signature": sig})
+            self.assertEqual(r.status, 200)
+
+            # Without the proxy headers the same signature does not match the internal URL.
+            r2 = await self.client.post("/voice", data=params, headers={"X-Twilio-Signature": sig})
+            self.assertEqual(r2.status, 403)
+        finally:
+            os.environ.pop("VALIDATE_TWILIO_SIGNATURE", None)
+            os.environ.pop("TWILIO_AUTH_TOKEN", None)
 
     async def test_full_booking_call_over_websocket(self):
         ws = await self.client.ws_connect("/ws")
